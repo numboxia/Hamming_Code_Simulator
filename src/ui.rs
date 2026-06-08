@@ -15,9 +15,9 @@ pub fn ui(f: &mut Frame, app: &App) {
         .direction(Direction::Vertical)
         .margin(2)
         .constraints([
-            Constraint::Length(3),      
-            Constraint::Percentage(80), 
-            Constraint::Length(3),      
+            Constraint::Length(3),
+            Constraint::Percentage(80),
+            Constraint::Length(3),
         ])
         .split(f.area());
 
@@ -74,10 +74,10 @@ fn draw_simulation_screen(f: &mut Frame, app: &App, area: ratatui::layout::Rect)
     let sim_chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(4), // 1. Data In
-            Constraint::Length(4), // 2. Parite Bitleri
-            Constraint::Min(6),    // 3. Büyük Memory Tablosu
-            Constraint::Length(4), // 4. Compare & Corrector
+            Constraint::Length(4),
+            Constraint::Length(4),
+            Constraint::Min(6),
+            Constraint::Length(4),
         ])
         .split(area);
 
@@ -133,10 +133,23 @@ fn draw_simulation_screen(f: &mut Frame, app: &App, area: ratatui::layout::Rect)
         }
     }
 
+    let selected_pos = app.selected_bit + 1;
+
     for i in (1..=total_bits).rev() {
         let memory_idx = i - 1;
         let bit_val = app.memory_data[memory_idx];
         let is_parity = is_power_of_two(i);
+
+        let mut is_related = false;
+        if is_power_of_two(selected_pos) {
+            if (i & selected_pos) != 0 && i != selected_pos {
+                is_related = true;
+            }
+        } else {
+            if is_power_of_two(i) && (selected_pos & i) != 0 {
+                is_related = true;
+            }
+        }
 
         let mut bg_color = Color::Reset;
         let mut fg_color = if is_parity {
@@ -144,6 +157,10 @@ fn draw_simulation_screen(f: &mut Frame, app: &App, area: ratatui::layout::Rect)
         } else {
             Color::Green
         };
+
+        if is_related {
+            bg_color = Color::Rgb(60, 60, 60);
+        }
 
         if memory_idx == app.selected_bit {
             bg_color = Color::Rgb(80, 15, 15);
@@ -186,9 +203,7 @@ fn draw_simulation_screen(f: &mut Frame, app: &App, area: ratatui::layout::Rect)
 
     f.render_widget(table, sim_chunks[2]);
 
-    // 4. COMPARE & CORRECTOR EKRANI (DÜZELTİLEN KISIM)
     let syndrome_text = if app.error_signal {
-        // Sendrom kelimesi geçerli indeks sınırları içerisindeyse tek hatadır
         if app.syndrome <= total_bits && app.syndrome > 0 {
             format!(
                 "\nHATA TESPİT EDİLDİ! Sendrom Kelimesi: {} -> {}. Bit ({}) tersine çevrilmeli!",
@@ -197,7 +212,6 @@ fn draw_simulation_screen(f: &mut Frame, app: &App, area: ratatui::layout::Rect)
                 labels[app.syndrome].replace('\n', " pozisyon: ")
             )
         } else {
-            // Sendrom kelimesi sınırları aşıyorsa birden fazla hata vardır
             format!(
                 "\nKRİTİK HATA! Sendrom: {} -> Birden fazla hatalı bit tespit edildi. Sistem düzeltme yapamıyor!",
                 app.syndrome
